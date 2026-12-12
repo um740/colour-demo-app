@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Pattern Analyzer & Prediction Suite</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { margin: 0; background: #070b14; color: #f1f5f9; display: flex; justify-content: center; padding: 16px; }
+    .container { width: 100%; max-width: 460px; background: #111827; border: 1px solid #1f2937; border-radius: 18px; padding: 18px; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn { flex: 1; padding: 10px; background: #1f2937; color: #9ca3af; border: none; border-radius: 10px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: #2563eb; color: #fff; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; }
+    .signal-card {
+      background: linear-gradient(135deg, #1e1b4b, #0f172a);
+      border: 1px solid #4f46e5;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .signal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .badge-hot { background: #10b981; color: #022c22; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; }
+    .badge-wait { background: #f59e0b; color: #451a03; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px; }
+    .signal-main { display: flex; justify-content: space-between; align-items: center; }
+    .timer-box { text-align: center; background: #1e293b; padding: 12px; border-radius: 12px; margin-bottom: 14px; }
+    .timer { font-size: 30px; font-weight: 800; color: #facc15; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+    .c-btn { padding: 14px 8px; border: none; border-radius: 10px; color: #fff; font-weight: bold; cursor: pointer; }
+    .Green { background: #16a34a; } .Violet { background: #9333ea; } .Red { background: #dc2626; }
+    .selected { outline: 3px solid #fff; transform: scale(1.02); }
+    input { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #374151; background: #0f172a; color: #fff; margin-bottom: 10px; }
+    .action-btn { width: 100%; padding: 12px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-weight: bold; cursor: pointer; }
+    .history-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0f172a; border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+    .pill { padding: 3px 8px; border-radius: 6px; font-weight: bold; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginBox">
+      <h2 style="margin-top:0;">AI Signal & Prediction Suite</h2>
+      <p style="color:#9ca3af; font-size:14px;">Enter a username to access the demo dashboard</p>
+      <input type="text" id="usernameInput" placeholder="e.g. Demo_User_01" />
+      <button class="action-btn" onclick="login()">Enter Dashboard</button>
+    </div>
+
+    <div id="mainApp" style="display:none;">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('user', this)">AI Signal & Game</button>
+        <button class="tab-btn" onclick="switchTab('admin', this)">Admin Panel</button>
+      </div>
+
+      <div id="userTab">
+        <div class="header">
+          <span id="displayUser" style="font-weight:bold;">User</span>
+          <span>Balance: <strong id="balance" style="color:#38bdf8;">0</strong> pts</span>
+        </div>
+
+        <div class="signal-card">
+          <div class="signal-top">
+            <span style="font-size:12px; color:#a5b4fc; font-weight:bold;">AI DATA ANALYTICS ENGINE</span>
+            <span id="accuracyBadge" class="badge-wait">Scanning...</span>
+          </div>
+          <div class="signal-main">
+            <div>
+              <div style="font-size:12px; color:#94a3b8;">Projected Color & Number</div>
+              <div style="font-size:20px; font-weight:800; margin-top:2px;">
+                <span id="sigColor">-</span> | No: <span id="sigNum" style="color:#facc15;">-</span>
+              </div>
+              <div id="sigStrategy" style="font-size:11px; color:#818cf8; margin-top:4px;">Logic: -</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:22px; font-weight:800; color:#34d399;" id="sigConf">0%</div>
+              <div style="font-size:11px; color:#94a3b8;" id="hitRatio">5-Round Hit: 0/0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="timer-box">
+          <div style="font-size:13px; color:#94a3b8;">Period #<span id="period">-</span></div>
+          <div class="timer" id="timer">30s</div>
+        </div>
+
+        <div class="grid">
+          <button class="c-btn Green" onclick="selectColor('Green', this)">Green (2x)</button>
+          <button class="c-btn Violet" onclick="selectColor('Violet', this)">Violet (3x)</button>
+          <button class="c-btn Red" onclick="selectColor('Red', this)">Red (2x)</button>
+        </div>
+
+        <input type="number" id="amount" value="100" min="10" />
+        <button class="action-btn" onclick="placePick()">Lock Entry</button>
+        <p id="status" style="font-size:13px; color:#cbd5e1; min-height:18px;"></p>
+
+        <h4 style="margin:14px 0 8px; color:#94a3b8;">AI Signal vs Actual Result History</h4>
+        <div id="historyList"></div>
+      </div>
+
+      <div id="adminTab" style="display:none;">
+        <h3 style="margin-top:0;">Admin Control & Analytics</h3>
+        <div style="background:#0f172a; padding:12px; border-radius:10px; margin-bottom:12px;">
+          <div style="font-size:13px; color:#94a3b8; margin-bottom:8px;">Credit Demo Points to User</div>
+          <input type="text" id="targetUser" placeholder="Target username" />
+          <input type="number" id="bonusPoints" placeholder="Points amount (e.g. 500)" />
+          <button class="action-btn" onclick="sendBonus()">Add Points</button>
+        </div>
+        <div style="background:#0f172a; padding:12px; border-radius:10px;">
+          <div style="font-size:13px; color:#94a3b8; margin-bottom:8px;">System Users & Signal Log</div>
+          <pre id="adminOutput" style="font-size:12px; color:#38bdf8; overflow-x:auto;"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let selectedColor = null;
+
+    function login() {
+      const name = document.getElementById('usernameInput').value.trim();
+      if (!name) return alert('Please enter a username');
+      socket.emit('register', name);
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('userTab').style.display = tab === 'user' ? 'block' : 'none';
+      document.getElementById('adminTab').style.display = tab === 'admin' ? 'block' : 'none';
+      if (tab === 'admin') socket.emit('getAdminData');
+    }
+
+    function updateSignalUI(signal) {
+      if (!signal) return;
+      document.getElementById('sigColor').innerText = signal.color;
+      document.getElementById('sigNum').innerText = signal.number;
+      document.getElementById('sigStrategy').innerText = 'Logic: ' + signal.strategy;
+      document.getElementById('sigConf').innerText = signal.confidence + '%';
+
+      const hits = signal.recentHits || 0;
+      const total = signal.recentTotal || 0;
+      document.getElementById('hitRatio').innerText = `5-Round Hit: ${hits}/${total}`;
+
+      const badge = document.getElementById('accuracyBadge');
+      if (hits >= 3) {
+        badge.className = 'badge-hot';
+        badge.innerText = 'HIGH ACCURACY (3/5+ HIT)';
+      } else {
+        badge.className = 'badge-wait';
+        badge.innerText = 'ANALYZING PATTERN';
+      }
+    }
+
+    socket.on('init', (data) => {
+      document.getElementById('loginBox').style.display = 'none';
+      document.getElementById('mainApp').style.display = 'block';
+      document.getElementById('displayUser').innerText = data.username;
+      document.getElementById('balance').innerText = data.balance;
+      document.getElementById('period').innerText = data.period;
+      document.getElementById('timer').innerText = data.timeLeft + 's';
+      updateSignalUI(data.signal);
+      renderHistory(data.history);
+    });
+
+    function selectColor(color, btn) {
+      selectedColor = color;
+      document.querySelectorAll('.c-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    }
+
+    function placePick() {
+      const amount = parseInt(document.getElementById('amount').value, 10);
+      if (!selectedColor) return alert('Please select a color first');
+      socket.emit('placePick', { color: selectedColor, amount });
+    }
+
+    socket.on('tick', ({ timeLeft, period }) => {
+      document.getElementById('timer').innerText = timeLeft + 's';
+      document.getElementById('period').innerText = period;
+    });
+
+    socket.on('balanceUpdate', (bal) => document.getElementById('balance').innerText = bal);
+    socket.on('statusMsg', (msg) => document.getElementById('status').innerText = msg);
+    socket.on('errorMsg', (err) => alert(err));
+
+    socket.on('roundResult', ({ history, nextPeriod, signal }) => {
+      document.getElementById('period').innerText = nextPeriod;
+      updateSignalUI(signal);
+      renderHistory(history);
+    });
+
+    function renderHistory(list) {
+      const container = document.getElementById('historyList');
+      container.innerHTML = list.map(item => `
+        <div class="history-item">
+          <span>#${item.period}</span>
+          <span>AI: <strong>${item.predictedColor} (${item.predictedNumber})</strong></span>
+          <span class="pill ${item.color}">${item.color} (${item.number})</span>
+          <span>${item.isHit ? 'HIT' : 'MISS'}</span>
+        </div>
+      `).join('');
+    }
+
+    function sendBonus() {
+      const targetUser = document.getElementById('targetUser').value.trim();
+      const points = document.getElementById('bonusPoints').value;
+      if (!targetUser || !points) return alert('Please fill both fields');
+      socket.emit('adminAddPoints', { targetUser, points });
+      setTimeout(() => socket.emit('getAdminData'), 300);
+    }
+
+    socket.on('adminData', (data) => {
+      document.getElementById('adminOutput').innerText = JSON.stringify({
+        activeUsers: data.users,
+        last5Signals: data.signalLog,
+        currentPrediction: data.activeSignal
+      }, null, 2);
+    });
+
+    socket.on('adminNotice', (msg) => alert(msg));
+  </script>
+</body>
+</html>
